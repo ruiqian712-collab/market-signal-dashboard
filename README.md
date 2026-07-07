@@ -1,6 +1,8 @@
 # Market Signal Dashboard
 
-A simple, beginner-friendly financial market dashboard built with **Streamlit** and **Yahoo Finance** data. Enter one or more stock tickers and view key stats, price charts with moving averages, and a normalized multi-ticker performance comparison.
+**🔗 Live app: [market-signal-dashboard.streamlit.app](https://market-signal-dashboard-unfou9xw9adbfdatdm73jx.streamlit.app/)**
+
+A beginner-friendly financial market dashboard built with **Streamlit** and live **Yahoo Finance** data. Enter one or more stock tickers to see key stats, technical indicators, and a plain-language signal summary — all in the browser, with no login or database. Built as a minimal Streamlit MVP, deployable as a shareable link.
 
 > ⚠️ **Disclaimer:** This project is for educational purposes only. It does **not** provide financial or trading advice. Data may be delayed or inaccurate.
 
@@ -8,10 +10,10 @@ A simple, beginner-friendly financial market dashboard built with **Streamlit** 
 
 ## Features
 
-- **Ticker input** — enter one or more tickers, comma-separated (e.g. `AAPL, MSFT, NVDA`)
-- **Selectable time range** — 1M / 6M / 1Y
-- **Key stats per ticker** — current price, daily % change, day high/low, volume, 52-week range
-- **Price chart** — closing price with 20-day and 50-day simple moving averages
+- **Ticker input** — enter one or more tickers, comma-separated (e.g. `AAPL, MSFT, NVDA`) with a selectable time range (1M / 6M / 1Y)
+- **Summary metrics** — price, daily % change, day high/low, volume, period range, plus RSI, momentum, and volatility per ticker
+- **Signal table** — a plain-language bullish/bearish summary combining trend (MA20 vs MA50), price vs MA50, RSI, momentum, and daily return
+- **Charts** — closing price with 20/50-day moving averages, trading volume, and daily returns
 - **Multi-ticker comparison** — all tickers rebased to 100 for fair performance comparison
 
 ---
