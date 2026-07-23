@@ -47,6 +47,18 @@ st.markdown(
       .desk-title {font-size:1.6rem; font-weight:800; letter-spacing:.5px;}
       .desk-sub {color:#8ba0bd; font-size:0.9rem; margin-top:-6px;}
       .badge-quant {color:#f0b429; font-weight:600;}
+
+      .ribbon {display:flex; flex-wrap:wrap; gap:22px; align-items:center;
+               color:#9fb0c9; font-size:0.92rem; padding:6px 2px 2px;}
+      .ribbon .lead {color:#58a6ff; font-weight:700; letter-spacing:.5px;}
+
+      .kpi {background:#161f2e; border:1px solid #23304a; border-radius:12px;
+            padding:16px 18px; height:118px;}
+      .kpi-label {color:#9fb0c9; font-size:0.95rem; font-weight:600;}
+      .kpi-value {font-size:2.3rem; font-weight:800; line-height:1.15; margin-top:6px;}
+      .kpi-sub {color:#8ba0bd; font-size:0.82rem; margin-top:2px;}
+      .warnbar {background:#2a2410; border:1px solid #5c4a12; color:#f0b429;
+                border-radius:8px; padding:8px 14px; font-weight:600; font-size:0.9rem;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -93,15 +105,16 @@ def load_signal_table(years: int, include_fundamentals: bool):
     tickers = universe["Symbol"].tolist()
     prices = download_prices(tickers, years=years)
     if prices.empty:
-        return universe, pd.DataFrame(), 0
+        return universe, pd.DataFrame(), len(universe), None
     fundamentals = fetch_fundamentals(tickers) if include_fundamentals else None
     table = build_signals(universe, prices, fundamentals)
-    return universe, table, len(universe)
+    as_of = prices.index.max()
+    return universe, table, len(universe), as_of
 
 
 with st.spinner("Loading S&P 500 prices and computing signals… "
                 "(first run can take a minute)"):
-    universe, table, universe_n = load_signal_table(years, include_fundamentals)
+    universe, table, universe_n, as_of = load_signal_table(years, include_fundamentals)
 
 if table.empty:
     st.error("Could not load price data right now. Yahoo Finance may be rate-"
@@ -123,19 +136,42 @@ def signal_tag(sig: str) -> str:
 # PAGE 1 — MARKET OVERVIEW
 # ======================================================================
 if page == "Market Overview":
-    top = st.columns([3, 1, 1, 1])
-    top[0].markdown(
-        f"**RESEARCH · END-OF-DAY**  \nData coverage {covered} / {universe_n}  ·  "
-        f"History {years} years"
-    )
-    top[1].markdown(f"**Bullish**\n\n<span style='color:{BULL_COLOR};font-size:1.6rem;"
-                    f"font-weight:800'>{n_bull}</span>", unsafe_allow_html=True)
-    top[2].markdown(f"**Neutral**\n\n<span style='color:{NEU_COLOR};font-size:1.6rem;"
-                    f"font-weight:800'>{n_neu}</span>", unsafe_allow_html=True)
-    top[3].markdown(f"**Bearish**\n\n<span style='color:{BEAR_COLOR};font-size:1.6rem;"
-                    f"font-weight:800'>{n_bear}</span>", unsafe_allow_html=True)
+    as_of_str = as_of.strftime("%b %d, %Y") if as_of is not None else "—"
+    quality = round(covered / universe_n * 100) if universe_n else 0
+    pct_bull = n_bull / covered * 100 if covered else 0
+    pct_neu = n_neu / covered * 100 if covered else 0
+    pct_bear = n_bear / covered * 100 if covered else 0
 
-    st.markdown("---")
+    # --- Status ribbon ---
+    st.markdown(
+        f'<div class="ribbon">'
+        f'<span class="lead">RESEARCH · END-OF-DAY</span>'
+        f'<span>✓ Data coverage {covered} / {universe_n}</span>'
+        f'<span>🕒 History {years} years</span>'
+        f'<span>📅 As of {as_of_str}</span>'
+        f'<span>💚 Model health</span>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    # --- KPI cards ---
+    def kpi(col, label, value, sub, color="#e6edf3"):
+        col.markdown(
+            f'<div class="kpi"><div class="kpi-label">{label}</div>'
+            f'<div class="kpi-value" style="color:{color}">{value}</div>'
+            f'<div class="kpi-sub">{sub}</div></div>',
+            unsafe_allow_html=True,
+        )
+
+    k = st.columns(5)
+    kpi(k[0], "Stocks covered", f"{covered}", "S&P 500 universe")
+    kpi(k[1], "Bullish", f"{n_bull}", f"{pct_bull:.1f}% of universe", BULL_COLOR)
+    kpi(k[2], "Neutral", f"{n_neu}", f"{pct_neu:.1f}% of universe", NEU_COLOR)
+    kpi(k[3], "Bearish", f"{n_bear}", f"{pct_bear:.1f}% of universe", BEAR_COLOR)
+    kpi(k[4], "Data quality", f"{quality}%", "Excellent" if quality >= 95 else "Partial",
+        "#58a6ff")
+
+    st.markdown("")
     left, right = st.columns(2)
 
     # --- Signal breakdown by sector (stacked horizontal bars) ---
@@ -181,10 +217,15 @@ if page == "Market Overview":
         )
         st.plotly_chart(fig2, use_container_width=True)
 
-    st.info(f"**Signal rule:** Bullish if Composite ≥ {BULLISH_CUTOFF:+}, "
-            f"Bearish if Composite ≤ {BEARISH_CUTOFF:+}, else Neutral.  "
-            f"Built from quantitative + statistical + ML factors only — "
-            f"no RSI, no MACD, no retail technical indicators.")
+    rule_l, rule_r = st.columns([3, 2])
+    rule_l.markdown(
+        f"⚖️ **Bullish ≥ {BULLISH_CUTOFF:+}** · **Bearish ≤ {BEARISH_CUTOFF:+}** · "
+        f"Quantitative + Statistical + ML only"
+    )
+    rule_r.markdown(
+        '<div class="warnbar">⚠️ No RSI · No MACD · No retail technical indicators</div>',
+        unsafe_allow_html=True,
+    )
 
 
 # ======================================================================
@@ -192,7 +233,12 @@ if page == "Market Overview":
 # ======================================================================
 elif page == "Signal Table":
     st.subheader("Institutional Signal Table")
-    st.caption("Bullish ≥ +0.25 · Bearish ≤ −0.25 · Quantitative + Statistical + ML only")
+    tl, tr = st.columns([3, 2])
+    tl.caption("Bullish ≥ +0.25 · Bearish ≤ −0.25 · Quantitative + Statistical + ML only")
+    tr.markdown(
+        '<div class="warnbar">⚠️ No RSI · No MACD · No retail technical indicators</div>',
+        unsafe_allow_html=True,
+    )
 
     f1, f2, f3 = st.columns([1.5, 2, 1.5])
     sig_filter = f1.multiselect("Signal", ["Bullish", "Neutral", "Bearish"],
