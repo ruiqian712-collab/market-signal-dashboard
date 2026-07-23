@@ -90,7 +90,13 @@ include_fundamentals = st.sidebar.checkbox(
     help="Fetches balance-sheet ratios per company — one request each, so the "
          "first load is slow. Cached for a day afterwards.",
 )
+if st.sidebar.button("🔄 Refresh data now", use_container_width=True):
+    st.cache_data.clear()
+    st.rerun()
+
 st.sidebar.markdown("---")
+st.sidebar.caption("Data refreshes automatically once per day (end-of-day). "
+                   "Use Refresh to force a re-pull.")
 st.sidebar.caption("Quantitative + Statistical + ML only. "
                    "No RSI · No MACD · No retail technical indicators.")
 st.sidebar.caption("Educational research tool — not investment advice.")
@@ -99,16 +105,15 @@ st.sidebar.caption("Educational research tool — not investment advice.")
 # ----------------------------------------------------------------------
 # Load universe + build signals (cached downstream)
 # ----------------------------------------------------------------------
-@st.cache_data(ttl=6 * 3600, show_spinner=False)
+@st.cache_data(ttl=12 * 3600, show_spinner=False)
 def load_signal_table(years: int, include_fundamentals: bool):
     universe = get_sp500()
     tickers = universe["Symbol"].tolist()
-    prices = download_prices(tickers, years=years)
+    prices, as_of = download_prices(tickers, years=years)
     if prices.empty:
         return universe, pd.DataFrame(), len(universe), None
     fundamentals = fetch_fundamentals(tickers) if include_fundamentals else None
     table = build_signals(universe, prices, fundamentals)
-    as_of = prices.index.max()
     return universe, table, len(universe), as_of
 
 
@@ -343,8 +348,9 @@ column names the two standardized factors contributing most to each score.
   of history, so the fundamental factor is shallow when enabled.
 - The ML model is a **simple, transparent logistic regression**, not a tuned or
   formally backtested production model.
-- Prices are **monthly** to keep the live download feasible; intraday and daily
-  effects are not captured.
+- Prices are downloaded **daily** and resampled to month-end, so the newest bar
+  refreshes each trading day; the factors themselves remain **monthly-horizon**.
+  Data is end-of-day, **not real-time/intraday**, and refreshes about once a day.
 - This is an **educational research tool, not investment advice.**
 """)
 

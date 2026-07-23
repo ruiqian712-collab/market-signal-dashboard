@@ -38,13 +38,17 @@ BEARISH_CUTOFF = -0.25
 # 1. Price download (live, cached, batched)
 # ----------------------------------------------------------------------
 @st.cache_data(ttl=24 * 3600, show_spinner=False)
-def download_prices(tickers, years=20, batch_size=100) -> pd.DataFrame:
+def download_prices(tickers, years=20, batch_size=100):
     """
-    Download ~`years` of adjusted MONTHLY closing prices for many tickers.
+    Download ~`years` of adjusted DAILY closing prices, then resample to
+    month-end for the factor engine.
 
-    Returns a DataFrame indexed by month with one column per ticker. Monthly
-    data (rather than daily) keeps the download light enough to fetch live.
-    Downloads are batched and the whole result is cached for a day.
+    Downloading daily means the most recent month-end bar reflects the latest
+    trading day, so the signals update once per day. The long factor/ML history
+    stays monthly (which is what the factors are designed for). Cached for a
+    day; the sidebar Refresh button clears the cache to force a re-pull.
+
+    Returns (monthly_prices, as_of) where `as_of` is the true last trading date.
     """
     start = f"{datetime.now().year - years}-01-01"
     frames = []
@@ -54,7 +58,7 @@ def download_prices(tickers, years=20, batch_size=100) -> pd.DataFrame:
             data = yf.download(
                 batch,
                 start=start,
-                interval="1mo",
+                interval="1d",
                 auto_adjust=True,
                 progress=False,
                 threads=True,
@@ -72,11 +76,15 @@ def download_prices(tickers, years=20, batch_size=100) -> pd.DataFrame:
         frames.append(close)
 
     if not frames:
-        return pd.DataFrame()
+        return pd.DataFrame(), None
 
-    prices = pd.concat(frames, axis=1)
-    prices = prices.dropna(how="all").sort_index()
-    return prices
+    daily = pd.concat(frames, axis=1).dropna(how="all").sort_index()
+    as_of = daily.index.max()
+
+    # Resample to month-end last price. The current (incomplete) month takes the
+    # most recent trading day's close, so it advances daily.
+    monthly = daily.resample("ME").last().dropna(how="all")
+    return monthly, as_of
 
 
 # ----------------------------------------------------------------------
